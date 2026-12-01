@@ -1,8 +1,18 @@
-import Collection, { collectionMetadata } from "@/components/Collection";
-import { CATEGORIES } from "@/lib/catalog";
+import type { Metadata } from "next";
+import { Suspense } from "react";
+import Collection from "@/components/Collection";
+import { BRAND, collectionTitle } from "@/lib/shop";
 
-export const metadata = collectionMetadata(CATEGORIES[0]);
+export const metadata: Metadata = {
+  title: collectionTitle(),
+  description: `Discover ${BRAND}’s Signature Collection — refined linen trousers, tailored pieces, and leather accessories designed for modern, effortless dressing.`,
+};
 
-export default function AllProducts() {
-  return <Collection cat={CATEGORIES[0]} />;
+// Suspense: the category comes from the query string, which only the browser knows.
+export default function CollectionPage() {
+  return (
+    <Suspense>
+      <Collection />
+    </Suspense>
+  );
 }

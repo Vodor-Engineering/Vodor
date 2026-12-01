@@ -4,16 +4,21 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
+import { useCatalog } from "@/lib/api";
 import { useCart } from "@/lib/cart-store";
-import { linePhoto, money, type Catalog } from "@/lib/shop";
+import { money } from "@/lib/shop";
 import { lineKey } from "./CartView";
 import { ErrorIcon, NoShipIcon, ShieldIcon, Stroke } from "./icons";
+import { LoadError } from "./Message";
 
 // Modelled on the original's closed checkout: payments aren't set up, so it says so and stops at delivery.
 // The order summary comes from the cart in this browser.
-export default function CheckoutView({ catalog }: { catalog: Catalog }) {
+export default function CheckoutView() {
   const router = useRouter();
-  const hydrated = useCart((s) => s.hydrated);
+  const { catalog: loaded, failed, retry } = useCatalog();
+  const catalog = loaded ?? {};
+  // Ready once the saved cart has been read and the products have loaded.
+  const ready = useCart((s) => s.hydrated) && !!loaded;
   const lines = useCart((s) => s.lines).filter((l) => catalog[l.s]);
   const [step2, setStep2] = useState(false);
   const [email, setEmail] = useState("");
@@ -27,12 +32,12 @@ export default function CheckoutView({ catalog }: { catalog: Catalog }) {
   const summary = useRef<HTMLDivElement>(null);
 
   // Nothing to check out: back to the cart.
-  const empty = hydrated && lines.length === 0;
+  const empty = ready && lines.length === 0;
   useEffect(() => {
     if (empty) router.replace("/cart");
   }, [empty, router]);
 
-  const total = hydrated ? money(lines.reduce((t, l) => t + catalog[l.s].price * l.q, 0)) : "";
+  const total = ready ? money(lines.reduce((t, l) => t + catalog[l.s].price * l.q, 0)) : "";
 
   const submitEmail = (e: FormEvent) => {
     e.preventDefault();
@@ -131,14 +136,15 @@ export default function CheckoutView({ catalog }: { catalog: Catalog }) {
               Order summary
             </p>
             <div className="ckitems">
-              {hydrated &&
+              {failed && <LoadError retry={retry} />}
+              {ready &&
                 lines.map((l) => {
                   const p = catalog[l.s];
                   return (
                     <div key={lineKey(l)} className="ckit">
                       <div className="ckth">
                         {/* eslint-disable-next-line @next/next/no-img-element -- static export: no image optimizer */}
-                        <img src={linePhoto(p, l.a)} alt="" />
+                        <img src={p.img} alt="" />
                         <span aria-label={`Quantity ${l.q}`}>{l.q}</span>
                       </div>
                       <div className="ckd">
@@ -210,7 +216,7 @@ export default function CheckoutView({ catalog }: { catalog: Catalog }) {
             </div>
             <div className="cksr">
               <p>Tax</p>
-              <span>$0.00</span>
+              <span>{money(0)}</span>
             </div>
             <div className="cksr cktr">
               <p>Total</p>

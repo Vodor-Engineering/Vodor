@@ -2,14 +2,20 @@
 
 import { environmentManager, QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useEffect } from "react";
+import { ApiError } from "@/lib/api";
 import { CART_KEY, useCart } from "@/lib/cart-store";
 
-// TanStack Query is ready for data the site fetches in the browser. The catalog itself is built into
-// the pages, so nothing uses it yet.
+// Products and categories load in the browser from the API (lib/api.ts).
 function makeQueryClient() {
   return new QueryClient({
-    // Prerendered data is fresh on arrival; don't refetch it straight away.
-    defaultOptions: { queries: { staleTime: 60 * 1000 } },
+    defaultOptions: {
+      queries: {
+        // Keep what was loaded for a minute while the buyer moves between pages.
+        staleTime: 60 * 1000,
+        // A 4xx (a product that's gone) won't change on a retry; a network error or 5xx might.
+        retry: (failures, error) => !(error instanceof ApiError && error.status < 500) && failures < 3,
+      },
+    },
   });
 }
 

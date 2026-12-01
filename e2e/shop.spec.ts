@@ -3,8 +3,8 @@ import { expect, test, type Page } from "@playwright/test";
 const ROUTES = [
   ["/", "Vodor — Premium Linen Menswear"],
   ["/the-signature-collection", "The Signature Collection – Linen & Tailored Menswear | Vodor — Vodor"],
-  ["/the-signature-collection/accessories", "Accessories — The Signature Collection – Linen & Tailored Menswear | Vodor — Vodor"],
-  ["/the-signature-collection/p/clair-linen-trousers", "Clair Linen Trousers – Tailored Linen Pants for Men | Vodor — Vodor"],
+  ["/the-signature-collection?category=accessories", "Accessories — The Signature Collection – Linen & Tailored Menswear | Vodor — Vodor"],
+  ["/the-signature-collection/p?slug=clair-linen-trousers", "Clair Linen Trousers — Vodor"],
   ["/our-policy", "OUR POLICY — Vodor"],
   ["/cart", "Vodor"],
 ] as const;
@@ -32,7 +32,7 @@ for (const [path, title] of ROUTES) {
 
 test("adds a product with options and shows it in the cart", async ({ page }) => {
   const errors = watchErrors(page);
-  await page.goto("/the-signature-collection/p/clair-linen-trousers");
+  await page.goto("/the-signature-collection/p?slug=clair-linen-trousers");
   const add = page.getByRole("button", { name: "Add To Cart" });
 
   await add.click();
@@ -47,8 +47,8 @@ test("adds a product with options and shows it in the cart", async ({ page }) =>
 
   const panel = page.getByRole("dialog", { name: "Added to cart!" });
   await expect(panel).toContainText("Clair Linen Trousers");
-  await expect(panel).toContainText("$240.00");
-  await expect(panel).toContainText("Medium Clair · 2x");
+  await expect(panel).toContainText("৳24,000");
+  await expect(panel).toContainText("Clair Medium · 2x"); // in the order staff listed the options
   await expect(page.locator(".hdr .cart")).toHaveAccessibleName("Cart, 2 items");
 
   await panel.getByRole("link", { name: "View Cart (2)" }).click();
@@ -56,16 +56,16 @@ test("adds a product with options and shows it in the cart", async ({ page }) =>
   await expect(page.locator(".crow")).toHaveCount(1);
   await expect(page.locator(".crow")).toContainText("Size: Medium");
   await expect(page.locator(".crow")).toContainText("Color: Clair");
-  await expect(page.locator(".csub b")).toHaveText("$240.00");
+  await expect(page.locator(".csub b")).toHaveText("৳24,000");
 
   // The cart survives a reload.
   await page.reload();
-  await expect(page.locator(".csub b")).toHaveText("$240.00");
+  await expect(page.locator(".csub b")).toHaveText("৳24,000");
   expect(errors).toEqual([]);
 });
 
 test("respects the stock limit on one-of-a-kind items", async ({ page }) => {
-  await page.goto("/the-signature-collection/p/clair-suede-belt");
+  await page.goto("/the-signature-collection/p?slug=clair-suede-belt");
   const add = page.getByRole("button", { name: "Add To Cart" });
   await expect(page.locator(".qty")).toHaveCount(0);
   await add.click();
@@ -75,8 +75,16 @@ test("respects the stock limit on one-of-a-kind items", async ({ page }) => {
   await expect(page.getByRole("alertdialog")).toContainText("Sorry, we only have 1 of that item available.");
 });
 
+test("won't add a sold-out size", async ({ page }) => {
+  await page.goto("/the-signature-collection/p?slug=rive-linen-shirt");
+  await page.locator("label", { hasText: "Small" }).click();
+  await page.getByRole("button", { name: "Add To Cart" }).click();
+  await expect(page.getByRole("alertdialog")).toContainText("Sorry, that item is sold out.");
+  await expect(page.locator(".hdr .cart")).toHaveAccessibleName("Cart, 0 items");
+});
+
 test("changes quantities and empties the cart", async ({ page }) => {
-  await page.goto("/the-signature-collection/p/rive-linen-shirt");
+  await page.goto("/the-signature-collection/p?slug=rive-linen-shirt");
   await page.locator("label", { hasText: "Large" }).click();
   await page.getByRole("button", { name: "Add To Cart" }).click();
   await expect(page.getByRole("dialog", { name: "Added to cart!" })).toBeVisible();
@@ -85,7 +93,7 @@ test("changes quantities and empties the cart", async ({ page }) => {
   const row = page.locator(".crow");
   await row.getByRole("button", { name: "Increase quantity" }).click();
   await expect(row.locator("input")).toHaveValue("2");
-  await expect(page.locator(".csub b")).toHaveText("$160.00");
+  await expect(page.locator(".csub b")).toHaveText("৳16,000");
   await row.getByRole("button", { name: "Decrease quantity" }).click();
   await expect(row.getByRole("button", { name: "Decrease quantity" })).toBeDisabled();
   await row.getByRole("button", { name: "Remove Rive Linen Shirt" }).click();
@@ -93,17 +101,34 @@ test("changes quantities and empties the cart", async ({ page }) => {
   await expect(page.locator(".hdr .cart")).toHaveAccessibleName("Cart, 0 items");
 });
 
+test("drops cart lines that can't be bought any more", async ({ page }) => {
+  await page.goto("/");
+  // As a cart saved before staff took a product off sale and removed a size.
+  const lines = [
+    { s: "rive-linen-shirt", a: { Size: "Medium" }, q: 1 },
+    { s: "retired-piece", a: {}, q: 2 },
+    { s: "rive-linen-shirt", a: { Size: "XXL" }, q: 1 },
+  ];
+  await page.evaluate((l) => localStorage.setItem("vodor-cart", JSON.stringify({ state: { lines: l }, version: 0 })), lines);
+  await page.goto("/cart");
+  await expect(page.locator(".crow")).toHaveCount(1);
+  await expect(page.locator(".crow")).toContainText("Size: Medium");
+  await expect(page.locator(".hdr .cart")).toHaveAccessibleName("Cart, 1 item");
+  await page.reload();
+  await expect(page.locator(".hdr .cart")).toHaveAccessibleName("Cart, 1 item");
+});
+
 test("checkout validates the email and stops at delivery", async ({ page }) => {
   await page.goto("/checkout");
   await expect(page).toHaveURL(/\/cart$/); // empty cart goes back
 
-  await page.goto("/the-signature-collection/p/brun-leather-card-holder");
+  await page.goto("/the-signature-collection/p?slug=brun-leather-card-holder");
   await page.getByRole("button", { name: "Add To Cart" }).click();
   await page.getByRole("dialog", { name: "Added to cart!" }).getByRole("link", { name: "Checkout" }).click();
   await expect(page).toHaveURL(/\/checkout$/);
   await expect(page).toHaveTitle("Vodor | Secure Checkout");
   await expect(page.locator(".ckitems")).toContainText("Brun Leather Card Holder");
-  await expect(page.locator(".cksum .cktot")).toHaveText("$50.00");
+  await expect(page.locator(".cksum .cktot")).toHaveText("৳5,000");
 
   const email = page.getByLabel("Email", { exact: true });
   await page.getByRole("button", { name: "Continue" }).click();
@@ -145,6 +170,39 @@ test("phone menu and category picker navigate", async ({ page }) => {
   await expect(page.locator("body")).not.toHaveClass(/menu-open/);
 
   await page.getByLabel("Categories").selectOption({ label: "Accessories" });
-  await expect(page).toHaveURL(/\/the-signature-collection\/accessories$/);
+  await expect(page).toHaveURL(/\/the-signature-collection\?category=accessories$/);
+  await expect(page.locator(".grid .card")).toHaveCount(2);
+});
+
+test("lists the API's products, newest first, by category", async ({ page }) => {
+  test.skip(isPhone(page), "the category list is the desktop layout");
+  await page.goto("/the-signature-collection");
+  const cards = page.locator(".grid .card");
+  await expect(cards).toHaveCount(4);
+  await expect(cards.first()).toContainText("Brun Leather Card Holder৳5,000");
+  await page.locator(".cats").getByRole("link", { name: "Tailored Minimal" }).click();
+  await expect(page).toHaveURL(/\?category=tailored-minimal$/);
+  await expect(cards).toHaveCount(1);
+  await expect(page.locator(".ptitle")).toHaveText("Tailored Minimal");
+  await cards.click();
+  await expect(page).toHaveURL(/\/p\?slug=clair-linen-trousers$/);
+  await expect(page.locator(".pp")).toHaveText("৳12,000");
+  await expect(page.locator(".pdesc")).toHaveText("Clair Linen Trousers, in our own words.");
+});
+
+test("says so when a product or category isn't in the shop", async ({ page }) => {
+  await page.goto("/the-signature-collection/p?slug=no-such-piece");
+  await expect(page.getByRole("heading", { name: "This piece isn't in the shop" })).toBeVisible();
+  await page.goto("/the-signature-collection?category=no-such-category");
+  await expect(page.getByRole("heading", { name: "This category isn't in the shop" })).toBeVisible();
+});
+
+test("offers a retry when the API can't be reached", async ({ page }) => {
+  await page.route("**/v1/products**", (r) => r.abort());
+  await page.goto("/the-signature-collection");
+  // Network errors are retried a few times first.
+  await expect(page.locator(".plist").getByRole("alert")).toContainText("We couldn't load this.", { timeout: 15_000 });
+  await page.unroute("**/v1/products**");
+  await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.locator(".grid .card")).toHaveCount(4);
 });
