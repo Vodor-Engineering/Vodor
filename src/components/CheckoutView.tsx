@@ -63,9 +63,7 @@ export default function CheckoutView() {
           <Link href="/our-policy">Learn more</Link>
         </p>
         <nav className="cknav" aria-label="Checkout">
-          <Link className="cklogo" href="/">
-            Vodor
-          </Link>
+          <Link className="cklogo" href="/" aria-label="Vodor" />
         </nav>
       </header>
       <main className={step2 ? "ck step2" : "ck"}>
