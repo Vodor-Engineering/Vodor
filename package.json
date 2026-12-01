@@ -10,7 +10,7 @@
     "e2e": "playwright test",
     "check": "pnpm lint && pnpm typecheck && pnpm build && pnpm e2e",
     "preview": "wrangler pages dev out --port 4173",
-    "deploy:pages": "pnpm build && wrangler pages deploy out --project-name vodor --branch main --commit-dirty=true"
+    "deploy:pages": "test -n \"$NEXT_PUBLIC_API_URL\" || { echo 'Set NEXT_PUBLIC_API_URL to the live API first'; exit 1; } && pnpm build && wrangler pages deploy out --project-name vodor --branch main --commit-dirty=true"
   },
   "dependencies": {
     "@tanstack/react-query": "5.108.2",

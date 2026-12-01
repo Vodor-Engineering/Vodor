@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { cartCount, useCart } from "@/lib/cart-store";
-import { linePhoto, money, type CartProduct, type Options } from "@/lib/shop";
+import { money, type CartProduct, type Options } from "@/lib/shop";
 
 export type Added = { product: CartProduct; attrs: Options; qty: number };
 
@@ -107,7 +107,7 @@ function MiniCart({ product, attrs, qty, back, onClosed }: Added & { back: HTMLE
         </div>
         <div className="mci">
           {/* eslint-disable-next-line @next/next/no-img-element -- static export: no image optimizer */}
-          <img src={linePhoto(product, attrs)} alt="" />
+          <img src={product.img} alt="" />
           <div className="mcn">
             <div className="mcr">
               <span>{product.title}</span>

@@ -48,3 +48,6 @@ next-env.d.ts
 /playwright-report/
 
 CLAUDE.md
+
+# e2e: backend binaries built by e2e/start-api.sh
+/e2e/.bin/

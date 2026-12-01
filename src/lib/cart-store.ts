@@ -1,7 +1,7 @@
 // The cart lives in this browser (localStorage). There is no online checkout behind it.
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import type { CartProduct, Options } from "./shop";
+import { stockOf, variantOf, type CartProduct, type Catalog, type Options } from "./shop";
 
 export type Line = { s: string; a: Options; q: number };
 
@@ -13,6 +13,8 @@ type CartState = {
   add: (slug: string, product: CartProduct, attrs: Options, qty: number) => Options | null;
   setQty: (line: Line, qty: number) => void;
   remove: (line: Line) => void;
+  /** Drops lines that can't be bought any more: the product is off sale, or that option combination is gone. */
+  prune: (catalog: Catalog) => void;
 };
 
 export const CART_KEY = "vodor-cart";
@@ -33,12 +35,17 @@ export const useCart = create<CartState>()(
         const key = JSON.stringify(a);
         const lines = get().lines;
         const it = lines.find((i) => i.s === s && JSON.stringify(i.a) === key);
-        if (p.max != null && (it?.q ?? 0) + q > p.max) return null;
+        if ((it?.q ?? 0) + q > stockOf(p, a)) return null;
         set({ lines: it ? lines.map((i) => (i === it ? { ...i, q: i.q + q } : i)) : [...lines, { s, a, q }] });
         return a;
       },
       setQty: (line, q) => set({ lines: get().lines.map((i) => (i === line ? { ...i, q } : i)) }),
       remove: (line) => set({ lines: get().lines.filter((i) => i !== line) }),
+      prune: (catalog) => {
+        const lines = get().lines;
+        const kept = lines.filter((i) => catalog[i.s] && variantOf(catalog[i.s], i.a));
+        if (kept.length < lines.length) set({ lines: kept });
+      },
     }),
     {
       name: CART_KEY,

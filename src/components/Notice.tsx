@@ -14,7 +14,7 @@ export function useNotice() {
   return [element, show] as const;
 }
 
-export const stockMessage = (max: number) => `Sorry, we only have ${max} of that item available.`;
+export const stockMessage = (max: number) => (max ? `Sorry, we only have ${max} of that item available.` : "Sorry, that item is sold out.");
 
 function Notice({ title, msg, onClose }: Msg & { onClose: () => void }) {
   const ok = useRef<HTMLButtonElement>(null);

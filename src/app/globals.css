@@ -149,6 +149,13 @@
   .contact a{color:var(--navy);text-underline-offset:3px}
   .contact .pill{width:calc(22.9167vw + -4.00px);height:calc(4.0179vw + 11.14px);margin:calc(5.0595vw + -24.86px) auto 0}
 
+  /* not found, and data that didn't load (Message.tsx) */
+  .msg{min-height:calc(100vh - calc(9.0774vw + 190.29px));padding:143px var(--pad) 40px;text-align:center}
+  .msg h1{margin:0;font-family:var(--ff-dosis),sans-serif;font-weight:300;font-size:24px;line-height:34px}
+  .msg p,.lerr p{margin:22px 0 20px;line-height:24px}
+  .msg .pill,.lerr .pill{display:inline-flex;height:52px;padding:0 32px;border:0;font:inherit;font-size:15px;text-transform:none;cursor:pointer}
+  .lerr{padding:20px 0 40px;text-align:center}
+
   /* cart */
   .cartpg{min-height:calc(100vh - calc(9.0774vw + 190.29px));padding:143px var(--pad) 40px}
   .cartpg h1{margin:0;font-family:var(--ff-dosis),sans-serif;font-weight:300;font-size:24px;line-height:34px}
@@ -397,6 +404,7 @@
     .hero iframe{transform:translate(-50%,-50%) scale(1.35)}
     .logo{font-size:calc(0.5952vw + 33.43px)}
     .cartpg{padding-top:calc(56px + 17.2vw)}
+    .msg{padding-top:calc(56px + 17.2vw)}
   }
   @media (max-width:767px){
     .logo{font-size:8.205vw}
