@@ -13,7 +13,6 @@
   --color-navy: var(--navy);
   --font-sans: var(--ff-hanken), Helvetica, Arial, sans-serif;
   --font-dosis: var(--ff-dosis), sans-serif;
-  --font-italiana: var(--ff-italiana), serif;
 }
 
 /*
@@ -42,7 +41,9 @@
   .hnav{display:flex;gap:5px}
   .hnav a{text-decoration:none;text-transform:uppercase;line-height:26px;letter-spacing:.01em}
   .hnav a.on{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
-  .logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-family:var(--ff-italiana),serif;font-size:42px;line-height:1;color:#e9dfcf;text-decoration:none;letter-spacing:.02em;text-shadow:0 1px 3px rgba(0,0,0,.18)}
+  .logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);font-size:42px;color:#e9dfcf;filter:drop-shadow(0 1px 3px rgba(0,0,0,.18))}
+  /* the logo is a mask filled with the text colour, so each spot keeps its colour; font-size sets its height */
+  .logo::before,.cklogo::before{content:"";display:block;height:1em;aspect-ratio:1349/485;background:currentColor;mask:url(/img/vodor-logo.webp) center/contain no-repeat}
   .hright{display:flex;align-items:center;gap:4.6px}
   .hright .soc{display:flex;width:24px;height:24px}
   .cart{display:flex;align-items:center;gap:4px;margin-left:7px;text-decoration:none;line-height:25px}
@@ -53,7 +54,7 @@
   .menu-open .burger span:first-child{transform:translateX(3.5px) rotate(-135deg)}
   .menu-open .burger span:last-child{transform:translateX(3.5px) rotate(135deg)}
   .menu-open .hdr{color:var(--ink)}
-  .menu-open .logo{color:var(--ink);text-shadow:none}
+  .menu-open .logo{color:var(--ink);filter:none}
   .menu{position:fixed;inset:0;z-index:40;background:var(--bg);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:24px;padding:100px 6vw 75px;opacity:0;visibility:hidden;transition:opacity .4s cubic-bezier(.4,0,.2,1),visibility .6s cubic-bezier(.4,0,.2,1)}
   .menu-open .menu{opacity:1;visibility:visible}
   .menu-open{overflow:hidden}
@@ -308,7 +309,7 @@
   .ckc span{font-weight:300}
   .ckc a{margin-left:6px;color:#313131;font-weight:300;text-decoration:none}
   .cknav{display:flex;align-items:center;height:77px;padding:0 8.3333vw}
-  .cklogo{font-size:27px;font-weight:600;letter-spacing:-1px;color:#313131;text-decoration:none}
+  .cklogo{font-size:27px;color:#313131}
   .ck{display:grid;grid-template-columns:repeat(12,minmax(0,1fr));min-height:calc(100vh - 133px);background:linear-gradient(90deg,#fff 54.1667%,transparent 0)}
   .ckl{grid-column:2/7;padding:45px 0}
   .ckr{grid-column:8/12;padding:45px 0}

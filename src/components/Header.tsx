@@ -50,9 +50,7 @@ export default function Header() {
             </Link>
           ))}
         </nav>
-        <Link className="logo" href="/">
-          Vodor
-        </Link>
+        <Link className="logo" href="/" aria-label="Vodor" />
         <div className="hright">
           {SOCIAL.map((s) => (
             <a key={s.name} className="soc" href={s.href} target="_blank" rel="noopener" aria-label={s.name}>
