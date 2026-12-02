@@ -93,6 +93,31 @@ export const quoteQuery = (c: Pick<Checkout, "items" | "zone" | "coupon_code">) 
 export const placeOrder = (c: Checkout) =>
   post<{ order: { number: number; total: number } }>("/v1/orders", c).then((d) => d.order);
 
+export type OrderStatus = "pending" | "processing" | "shipped" | "completed" | "cancelled" | "returned";
+/** An order as its buyer sees it: no address, notes or staff names. */
+export type Tracked = {
+  number: number;
+  status: OrderStatus;
+  created_at: string;
+  zone: string;
+  items: { id: string; title: string; attrs: Record<string, string>; image: string; price: number; quantity: number }[];
+  subtotal: number;
+  discount: number;
+  shipping_fee: number;
+  total: number;
+  history: { status: OrderStatus; at: string }[]; // oldest first
+};
+const final: OrderStatus[] = ["completed", "cancelled", "returned"];
+
+/** Order number for the phone it was placed with; asks again every 20 s until the order is final. */
+export const trackQuery = (number: number, phone: string) =>
+  queryOptions({
+    queryKey: ["track", number, phone],
+    queryFn: () => post<{ order: Tracked }>("/v1/orders/track", { number, phone }).then((d) => d.order),
+    refetchInterval: (q) => (q.state.data && final.includes(q.state.data.status) ? false : 20_000),
+    retry: (n, e) => !(e instanceof ApiError && e.status < 500) && n < 2, // a miss is an answer
+  });
+
 /** What the cart and checkout show for each product still on sale; undefined while it loads. */
 export function useCatalog() {
   const q = useQuery(productsQuery());

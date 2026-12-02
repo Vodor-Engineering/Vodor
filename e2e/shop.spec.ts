@@ -7,6 +7,7 @@ const ROUTES = [
   ["/the-signature-collection/p?slug=clair-linen-trousers", "Clair Linen Trousers — Vodor"],
   ["/our-policy", "OUR POLICY — Vodor"],
   ["/cart", "Vodor"],
+  ["/track-order", "TRACK ORDER — Vodor"],
 ] as const;
 
 // Fails the test on any page error or console error (hydration mismatches show up here).
@@ -118,7 +119,7 @@ test("drops cart lines that can't be bought any more", async ({ page }) => {
   await expect(page.locator(".hdr .cart")).toHaveAccessibleName("Cart, 1 item");
 });
 
-test("checkout places a cash-on-delivery order", async ({ page }) => {
+test("checkout places a cash-on-delivery order, and the buyer can track it", async ({ page, playwright }) => {
   await page.goto("/checkout");
   await expect(page).toHaveURL(/\/cart$/); // empty cart goes back
 
@@ -178,8 +179,41 @@ test("checkout places a cash-on-delivery order", async ({ page }) => {
   await page.getByRole("button", { name: "Place order" }).click();
   await expect(page.getByRole("heading", { name: "Thank you for your order" })).toBeFocused();
   await expect(page.locator(".ckemv")).toContainText(/Order #\d+ is placed\. We'll call 01712 345678 to confirm it, and you pay ৳10,860/);
+  const number = (await page.locator(".ckemv").textContent())!.match(/Order #(\d+)/)![1];
+  await expect(page.getByRole("link", { name: "Track this order" })).toHaveAttribute(
+    "href",
+    `/track-order#number=${number}&phone=01712%20345678`,
+  );
   await page.getByRole("link", { name: "Continue shopping" }).click();
   await expect(page.locator(".hdr .cart")).toHaveAccessibleName("Cart, 0 items");
+
+  // From the footer, by number and phone.
+  await page.getByRole("link", { name: "TRACK ORDER" }).click();
+  await expect(page).toHaveURL(/\/track-order$/);
+  await page.getByLabel("Order number").fill(`#${number}`);
+  await page.getByLabel("Phone").fill("01712345678");
+  await page.getByRole("button", { name: "Track Order" }).click();
+  await expect(page.getByRole("heading", { name: `Order #${number}: Placed` })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`#number=${number}&phone=01712345678$`)); // a bookmark, not sent to the server
+  await expect(page.locator(".tord .crow")).toContainText("Clair Linen Trousers");
+  await expect(page.locator(".ttot")).toContainText("৳10,860");
+
+  // Staff confirm it: the page says so (it asks again every 20 s; a reload is quicker here).
+  const admin = await playwright.request.newContext({
+    baseURL: "http://127.0.0.1:8080",
+    extraHTTPHeaders: { Origin: "http://localhost:3001" },
+  });
+  expect((await admin.post("/v1/admin/auth/login", { data: { email: "owner@e2e.test", password: "e2e-password-123" } })).ok()).toBe(true);
+  const { orders } = (await (await admin.get(`/v1/admin/orders?q=%23${number}`)).json()).data;
+  expect((await admin.put(`/v1/admin/orders/${orders[0].id}/status`, { data: { status: "processing" } })).ok()).toBe(true);
+  await admin.dispose();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: `Order #${number}: Confirmed` })).toBeVisible();
+  await expect(page.locator(".tsteps li")).toHaveCount(2);
+
+  await page.getByLabel("Phone").fill("01812345678");
+  await page.getByRole("button", { name: "Track Order" }).click();
+  await expect(page.locator(".trk").getByRole("alert")).toHaveText("No order matches that number and phone.");
 });
 
 test("FAQ answers open and close", async ({ page }) => {

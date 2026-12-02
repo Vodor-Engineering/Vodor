@@ -156,7 +156,8 @@ export default function CheckoutView() {
               </h1>
               <p className="ckemv">
                 Order #{placed.number} is placed. We&apos;ll call {placed.phone} to confirm it, and you pay{" "}
-                {money(placed.total)} in cash when it arrives.
+                {money(placed.total)} in cash when it arrives.{" "}
+                <Link href={`/track-order#number=${placed.number}&phone=${encodeURIComponent(placed.phone)}`}>Track this order</Link>
               </p>
               <Link className="ckbtn" href={categoryHref("")}>
                 Continue shopping

@@ -22,5 +22,15 @@ export const deliverySchema = z.object({
 
 export type Delivery = z.infer<typeof deliverySchema>;
 
+// The track page: an order number as the shop shows it (#12 or 12), and the phone it was placed with.
+export const trackSchema = z.object({
+  number: z
+    .string()
+    .trim()
+    .regex(/^#?\d{1,9}$/, "Enter your order number, like 12.")
+    .transform((v) => Number(v.replace("#", ""))),
+  phone: phoneSchema,
+});
+
 /** The first problem's message, or "" when the value is fine. */
 export const firstError = (r: z.ZodSafeParseResult<unknown>) => (r.success ? "" : r.error.issues[0].message);
