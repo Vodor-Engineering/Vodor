@@ -88,7 +88,7 @@
   .ftr{position:relative;height:calc(9.0774vw + 190.29px);background:#5b6d6d url(/img/footer.jpg) 50% 33%/cover;color:var(--light);text-align:center}
   .ftr .pol{position:absolute;left:0;right:0;top:calc(3.2738vw + 18.86px);margin:0;font-size:14.272px;line-height:20px}
   .ftr .pol a{text-transform:uppercase;text-underline-offset:3px;text-decoration-thickness:1px}
-  .ftr .pol a+a{margin-left:24px}
+  .ftr .pol{display:flex;flex-direction:column;align-items:center;gap:10px}
   .ftr .icons{position:absolute;left:50%;transform:translateX(-50%);top:calc(6.9940vw + 46.29px);width:calc(15.1786vw + -4.57px);display:flex;flex-wrap:wrap;justify-content:center;gap:8px}
   .ftr .icons a{width:28px;height:28px;border-radius:15%;background:var(--light);color:var(--ink);display:grid;place-items:center;transition:opacity .17s ease-in-out}
   .ftr .icons a:hover{opacity:.8}
