@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
+import { track } from "@/lib/analytics";
 import { failMessage, placeOrder, quote, quoteQuery, siteQuery, useCatalog } from "@/lib/api";
 import { useCart } from "@/lib/cart-store";
 import { deliverySchema, firstError, phoneSchema } from "@/lib/checkout";
@@ -82,6 +83,7 @@ export default function CheckoutView() {
     mutationFn: placeOrder,
     onSuccess: (o, c) => {
       setPlaced({ number: o.number, total: o.total, phone: c.phone });
+      track("order_placed", { number: o.number, total: o.total, zone: c.zone, items: c.items.length });
       useCart.getState().clear();
       // The order took stock, so product pages must reload it.
       for (const key of [["products"], ["product"]]) queryClient.invalidateQueries({ queryKey: key });
@@ -154,7 +156,8 @@ export default function CheckoutView() {
               <h1 id="ck-done" tabIndex={-1} ref={thanks}>
                 Thank you for your order
               </h1>
-              <p className="ckemv">
+              {/* ph-no-capture: recordings show a blank box instead of the buyer's phone */}
+              <p className="ckemv ph-no-capture">
                 Order #{placed.number} is placed. We&apos;ll call {placed.phone} to confirm it, and you pay{" "}
                 {money(placed.total)} in cash when it arrives.{" "}
                 <Link href={`/track-order#number=${placed.number}&phone=${encodeURIComponent(placed.phone)}`}>Track this order</Link>
@@ -188,7 +191,7 @@ export default function CheckoutView() {
                 Edit
               </button>
             </div>
-            <p className="ckemv">{phone}</p>
+            <p className="ckemv ph-no-capture">{phone}</p>
             <form className={phoneError ? "ckform bad" : "ckform"} noValidate onSubmit={submitPhone}>
               <label className="cklab" htmlFor="ck-ph">
                 Phone
