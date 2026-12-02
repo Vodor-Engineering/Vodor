@@ -7,6 +7,7 @@ const ROUTES = [
   ["/the-signature-collection/p?slug=clair-linen-trousers", "Clair Linen Trousers — Vodor"],
   ["/our-policy", "OUR POLICY — Vodor"],
   ["/cart", "Vodor"],
+  ["/track-order", "TRACK ORDER — Vodor"],
 ] as const;
 
 // Fails the test on any page error or console error (hydration mismatches show up here).
@@ -118,7 +119,7 @@ test("drops cart lines that can't be bought any more", async ({ page }) => {
   await expect(page.locator(".hdr .cart")).toHaveAccessibleName("Cart, 1 item");
 });
 
-test("checkout validates the email and stops at delivery", async ({ page }) => {
+test("checkout places a cash-on-delivery order, and the buyer can track it", async ({ page, playwright }) => {
   await page.goto("/checkout");
   await expect(page).toHaveURL(/\/cart$/); // empty cart goes back
 
@@ -129,25 +130,90 @@ test("checkout validates the email and stops at delivery", async ({ page }) => {
   await expect(page).toHaveTitle("Vodor | Secure Checkout");
   await expect(page.locator(".ckitems")).toContainText("Brun Leather Card Holder");
   await expect(page.locator(".cksum .cktot")).toHaveText("৳5,000");
-
-  const email = page.getByLabel("Email", { exact: true });
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.locator("#ck-err")).toHaveText("Enter your email address.");
-  await email.fill("not-an-email");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.locator("#ck-err")).toHaveText("Enter a valid email address.");
-  await email.fill("buyer@example.com");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.locator(".ckemv")).toHaveText("buyer@example.com");
-  await expect(page.getByLabel("First Name")).toBeFocused();
-
-  await page.getByRole("button", { name: "Discount or gift card" }).click();
-  await page.getByPlaceholder("Gift or Discount Code").fill("SAVE10");
-  await page.getByRole("button", { name: "Apply" }).click();
-  await expect(page.locator(".ckdmsg")).toHaveText("This code is not valid.");
-
+  await expect(page.getByText("Checkout is closed")).toHaveCount(0); // the store takes orders
   await page.getByRole("button", { name: "Remove Brun Leather Card Holder" }).click();
   await expect(page).toHaveURL(/\/cart$/);
+
+  // Nobody else's test buys this colour and size.
+  await page.goto("/the-signature-collection/p?slug=clair-linen-trousers");
+  await page.locator("label", { hasText: "Gris Olive" }).click();
+  await page.locator("label", { hasText: "Large" }).click();
+  await page.getByRole("button", { name: "Add To Cart" }).click();
+  await page.getByRole("dialog", { name: "Added to cart!" }).getByRole("link", { name: "Checkout" }).click();
+  await expect(page.locator(".cksum .cktot")).toHaveText("৳12,000");
+
+  const phone = page.getByLabel("Phone", { exact: true });
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.locator("#ck-err")).toHaveText("Enter your phone number.");
+  await phone.fill("12345");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.locator("#ck-err")).toHaveText("Enter a valid Bangladeshi mobile number, like 01712345678.");
+  await phone.fill("01712 345678");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.locator(".ckemv").first()).toHaveText("01712 345678");
+  await expect(page.getByLabel("First Name")).toBeFocused();
+
+  // The API checks the code and prices the discount.
+  await page.getByRole("button", { name: "Discount or gift card" }).click();
+  const code = page.getByPlaceholder("Gift or Discount Code");
+  await code.fill("SAVE10");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.locator(".ckdmsg")).toHaveText("This discount code isn't valid.");
+  await code.fill("welcome10");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.locator(".cksum")).toContainText("Discount (WELCOME10)");
+  await expect(page.locator(".cksum .cktot")).toHaveText("৳10,800");
+
+  const delivery = page.locator("#ck-del");
+  await delivery.getByRole("button", { name: "Continue" }).click();
+  await expect(delivery.getByRole("alert")).toHaveText("Enter your first name.");
+  await page.getByLabel("First Name").fill("Rahim");
+  await page.getByLabel("Address").fill("House 1, Road 2, Dhanmondi");
+  await delivery.getByRole("button", { name: "Continue" }).click();
+  await expect(delivery.getByRole("alert")).toHaveText("Choose a delivery area.");
+  await page.getByRole("radio", { name: /Inside Dhaka/ }).check();
+  await expect(page.locator(".cksum .cktot")).toHaveText("৳10,860"); // 12,000 − 1,200 + 60
+  await delivery.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Cash on delivery: pay when your order arrives.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Place order" }).click();
+  await expect(page.getByRole("heading", { name: "Thank you for your order" })).toBeFocused();
+  await expect(page.locator(".ckemv")).toContainText(/Order #\d+ is placed\. We'll call 01712 345678 to confirm it, and you pay ৳10,860/);
+  const number = (await page.locator(".ckemv").textContent())!.match(/Order #(\d+)/)![1];
+  await expect(page.getByRole("link", { name: "Track this order" })).toHaveAttribute(
+    "href",
+    `/track-order#number=${number}&phone=01712%20345678`,
+  );
+  await page.getByRole("link", { name: "Continue shopping" }).click();
+  await expect(page.locator(".hdr .cart")).toHaveAccessibleName("Cart, 0 items");
+
+  // From the footer, by number and phone.
+  await page.getByRole("link", { name: "TRACK ORDER" }).click();
+  await expect(page).toHaveURL(/\/track-order$/);
+  await page.getByLabel("Order number").fill(`#${number}`);
+  await page.getByLabel("Phone").fill("01712345678");
+  await page.getByRole("button", { name: "Track Order" }).click();
+  await expect(page.getByRole("heading", { name: `Order #${number}: Placed` })).toBeVisible();
+  await expect(page).toHaveURL(new RegExp(`#number=${number}&phone=01712345678$`)); // a bookmark, not sent to the server
+  await expect(page.locator(".tord .crow")).toContainText("Clair Linen Trousers");
+  await expect(page.locator(".ttot")).toContainText("৳10,860");
+
+  // Staff confirm it: the page says so (it asks again every 20 s; a reload is quicker here).
+  const admin = await playwright.request.newContext({
+    baseURL: "http://127.0.0.1:8080",
+    extraHTTPHeaders: { Origin: "http://localhost:3001" },
+  });
+  expect((await admin.post("/v1/admin/auth/login", { data: { email: "owner@e2e.test", password: "e2e-password-123" } })).ok()).toBe(true);
+  const { orders } = (await (await admin.get(`/v1/admin/orders?q=%23${number}`)).json()).data;
+  expect((await admin.put(`/v1/admin/orders/${orders[0].id}/status`, { data: { status: "processing" } })).ok()).toBe(true);
+  await admin.dispose();
+  await page.reload();
+  await expect(page.getByRole("heading", { name: `Order #${number}: Confirmed` })).toBeVisible();
+  await expect(page.locator(".tsteps li")).toHaveCount(2);
+
+  await page.getByLabel("Phone").fill("01812345678");
+  await page.getByRole("button", { name: "Track Order" }).click();
+  await expect(page.locator(".trk").getByRole("alert")).toHaveText("No order matches that number and phone.");
 });
 
 test("FAQ answers open and close", async ({ page }) => {

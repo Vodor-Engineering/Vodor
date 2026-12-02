@@ -6,6 +6,7 @@ export default function Footer() {
     <footer className="ftr">
       <p className="pol">
         <Link href="/our-policy">OUR POLICY</Link>
+        <Link href="/track-order">TRACK ORDER</Link>
       </p>
       <nav className="icons" aria-label="Social">
         {SOCIAL.map((s) => (
