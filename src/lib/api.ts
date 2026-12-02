@@ -87,6 +87,9 @@ export type Quote = { subtotal: number; discount: number; shipping_fee: number; 
 export const quote = (c: Pick<Checkout, "items" | "zone" | "coupon_code">) =>
   post<{ quote: Quote }>("/v1/orders/quote", c).then((d) => d.quote);
 
+export const quoteQuery = (c: Pick<Checkout, "items" | "zone" | "coupon_code">) =>
+  queryOptions({ queryKey: ["quote", c], queryFn: () => quote(c) });
+
 export const placeOrder = (c: Checkout) =>
   post<{ order: { number: number; total: number } }>("/v1/orders", c).then((d) => d.order);
 

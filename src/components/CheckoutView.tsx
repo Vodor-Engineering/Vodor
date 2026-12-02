@@ -1,24 +1,23 @@
 "use client";
 
-import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { flushSync } from "react-dom";
-import { failMessage, placeOrder, quote, siteQuery, useCatalog } from "@/lib/api";
+import { failMessage, placeOrder, quote, quoteQuery, siteQuery, useCatalog } from "@/lib/api";
 import { useCart } from "@/lib/cart-store";
+import { deliverySchema, firstError, phoneSchema } from "@/lib/checkout";
 import { categoryHref, money, variantOf } from "@/lib/shop";
 import { lineKey } from "./CartView";
 import { ErrorIcon, ShieldIcon, Stroke } from "./icons";
 import { LoadError } from "./Message";
 
-// A Bangladeshi mobile number, as the API accepts it (spaces, dashes and brackets aside).
-const MOBILE = /^(?:\+?880|0)1[3-9]\d{8}$/;
-
 // Cash on delivery, in the original checkout's look: phone, delivery, then place the order. The API
 // prices it all (shipping fee, discount code, totals); the cart in this browser says what and how many.
 export default function CheckoutView() {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const { catalog: loaded, failed, retry } = useCatalog();
   const catalog = loaded ?? {};
   const site = useQuery(siteQuery);
@@ -58,8 +57,7 @@ export default function CheckoutView() {
     return v ? [{ variant_id: v.id, quantity: l.q }] : [];
   });
   const priced = useQuery({
-    queryKey: ["quote", items, zone, coupon],
-    queryFn: () => quote({ items, zone, coupon_code: coupon }),
+    ...quoteQuery({ items, zone, coupon_code: coupon }),
     enabled: items.length > 0 && !placed,
     placeholderData: keepPreviousData,
     retry: false,
@@ -71,6 +69,8 @@ export default function CheckoutView() {
   const apply = useMutation({
     mutationFn: (c: string) => quote({ items, zone, coupon_code: c }),
     onSuccess: (r) => {
+      // This is the quote with the code on, so the summary needn't ask again.
+      queryClient.setQueryData(quoteQuery({ items, zone, coupon_code: r.coupon_code }).queryKey, r);
       setCoupon(r.coupon_code);
       setDiscountOpen(false);
       setDiscountMsg("");
@@ -82,24 +82,21 @@ export default function CheckoutView() {
     mutationFn: placeOrder,
     onSuccess: (o, c) => {
       setPlaced({ number: o.number, total: o.total, phone: c.phone });
-      useCart.setState({ lines: [] });
+      useCart.getState().clear();
+      // The order took stock, so product pages must reload it.
+      for (const key of [["products"], ["product"]]) queryClient.invalidateQueries({ queryKey: key });
     },
   });
 
   const submitPhone = (e: FormEvent) => {
     e.preventDefault();
     const input = phoneInput.current!;
-    const v = input.value.trim();
-    const msg = !v
-      ? "Enter your phone number."
-      : MOBILE.test(v.replace(/[\s()-]/g, ""))
-        ? ""
-        : "Enter a valid Bangladeshi mobile number, like 01712345678.";
-    setPhoneError(msg);
-    if (msg) return input.focus();
+    const r = phoneSchema.safeParse(input.value);
+    setPhoneError(firstError(r));
+    if (!r.success) return input.focus();
     // Show the delivery step first so its field can take focus.
     flushSync(() => {
-      setPhone(v);
+      setPhone(r.data);
       setStep(Math.max(step, 2));
     });
     firstName.current?.focus();
@@ -107,18 +104,9 @@ export default function CheckoutView() {
 
   // The delivery details, or null after showing what's missing.
   const deliveryDetails = () => {
-    const f = new FormData(delivery.current!);
-    const field = (k: string) => String(f.get(k) ?? "").trim();
-    const d = { first: field("first"), last: field("last"), address: field("address"), note: field("note") };
-    const msg = !d.first
-      ? "Enter your first name."
-      : !d.address
-        ? "Enter your delivery address."
-        : !zone
-          ? "Choose a delivery area."
-          : "";
-    setDeliveryError(msg);
-    return msg ? null : d;
+    const r = deliverySchema.safeParse({ ...Object.fromEntries(new FormData(delivery.current!)), zone });
+    setDeliveryError(firstError(r));
+    return r.success ? r.data : null;
   };
 
   const submitDelivery = (e: FormEvent) => {
@@ -135,7 +123,7 @@ export default function CheckoutView() {
       name: `${d.first} ${d.last}`.trim(),
       phone,
       address: d.address,
-      zone,
+      zone: d.zone,
       note: d.note,
       coupon_code: coupon,
       items,

@@ -1,4 +1,4 @@
-// The cart lives in this browser (localStorage). There is no online checkout behind it.
+// The cart lives in this browser (localStorage); checkout sends it to the API as an order.
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
 import { stockOf, variantOf, type CartProduct, type Catalog, type Options } from "./shop";
@@ -13,6 +13,8 @@ type CartState = {
   add: (slug: string, product: CartProduct, attrs: Options, qty: number) => Options | null;
   setQty: (line: Line, qty: number) => void;
   remove: (line: Line) => void;
+  /** Empties the cart, once its order is placed. */
+  clear: () => void;
   /** Drops lines that can't be bought any more: the product is off sale, or that option combination is gone. */
   prune: (catalog: Catalog) => void;
 };
@@ -41,6 +43,7 @@ export const useCart = create<CartState>()(
       },
       setQty: (line, q) => set({ lines: get().lines.map((i) => (i === line ? { ...i, q } : i)) }),
       remove: (line) => set({ lines: get().lines.filter((i) => i !== line) }),
+      clear: () => set({ lines: [] }),
       prune: (catalog) => {
         const lines = get().lines;
         const kept = lines.filter((i) => catalog[i.s] && variantOf(catalog[i.s], i.a));
