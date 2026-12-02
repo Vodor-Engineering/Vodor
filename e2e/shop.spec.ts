@@ -214,6 +214,9 @@ test("checkout places a cash-on-delivery order, and the buyer can track it", asy
   await page.getByLabel("Phone").fill("01812345678");
   await page.getByRole("button", { name: "Track Order" }).click();
   await expect(page.locator(".trk").getByRole("alert")).toHaveText("No order matches that number and phone.");
+
+  await page.locator(".trk").getByRole("link", { name: "Close" }).click();
+  await expect(page).toHaveURL(/\/$/);
 });
 
 test("FAQ answers open and close", async ({ page }) => {
