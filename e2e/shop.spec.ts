@@ -118,7 +118,7 @@ test("drops cart lines that can't be bought any more", async ({ page }) => {
   await expect(page.locator(".hdr .cart")).toHaveAccessibleName("Cart, 1 item");
 });
 
-test("checkout validates the email and stops at delivery", async ({ page }) => {
+test("checkout places a cash-on-delivery order", async ({ page }) => {
   await page.goto("/checkout");
   await expect(page).toHaveURL(/\/cart$/); // empty cart goes back
 
@@ -129,25 +129,57 @@ test("checkout validates the email and stops at delivery", async ({ page }) => {
   await expect(page).toHaveTitle("Vodor | Secure Checkout");
   await expect(page.locator(".ckitems")).toContainText("Brun Leather Card Holder");
   await expect(page.locator(".cksum .cktot")).toHaveText("৳5,000");
-
-  const email = page.getByLabel("Email", { exact: true });
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.locator("#ck-err")).toHaveText("Enter your email address.");
-  await email.fill("not-an-email");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.locator("#ck-err")).toHaveText("Enter a valid email address.");
-  await email.fill("buyer@example.com");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await expect(page.locator(".ckemv")).toHaveText("buyer@example.com");
-  await expect(page.getByLabel("First Name")).toBeFocused();
-
-  await page.getByRole("button", { name: "Discount or gift card" }).click();
-  await page.getByPlaceholder("Gift or Discount Code").fill("SAVE10");
-  await page.getByRole("button", { name: "Apply" }).click();
-  await expect(page.locator(".ckdmsg")).toHaveText("This code is not valid.");
-
+  await expect(page.getByText("Checkout is closed")).toHaveCount(0); // the store takes orders
   await page.getByRole("button", { name: "Remove Brun Leather Card Holder" }).click();
   await expect(page).toHaveURL(/\/cart$/);
+
+  // Nobody else's test buys this colour and size.
+  await page.goto("/the-signature-collection/p?slug=clair-linen-trousers");
+  await page.locator("label", { hasText: "Gris Olive" }).click();
+  await page.locator("label", { hasText: "Large" }).click();
+  await page.getByRole("button", { name: "Add To Cart" }).click();
+  await page.getByRole("dialog", { name: "Added to cart!" }).getByRole("link", { name: "Checkout" }).click();
+  await expect(page.locator(".cksum .cktot")).toHaveText("৳12,000");
+
+  const phone = page.getByLabel("Phone", { exact: true });
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.locator("#ck-err")).toHaveText("Enter your phone number.");
+  await phone.fill("12345");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.locator("#ck-err")).toHaveText("Enter a valid Bangladeshi mobile number, like 01712345678.");
+  await phone.fill("01712 345678");
+  await page.getByRole("button", { name: "Continue" }).click();
+  await expect(page.locator(".ckemv").first()).toHaveText("01712 345678");
+  await expect(page.getByLabel("First Name")).toBeFocused();
+
+  // The API checks the code and prices the discount.
+  await page.getByRole("button", { name: "Discount or gift card" }).click();
+  const code = page.getByPlaceholder("Gift or Discount Code");
+  await code.fill("SAVE10");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.locator(".ckdmsg")).toHaveText("This discount code isn't valid.");
+  await code.fill("welcome10");
+  await page.getByRole("button", { name: "Apply" }).click();
+  await expect(page.locator(".cksum")).toContainText("Discount (WELCOME10)");
+  await expect(page.locator(".cksum .cktot")).toHaveText("৳10,800");
+
+  const delivery = page.locator("#ck-del");
+  await delivery.getByRole("button", { name: "Continue" }).click();
+  await expect(delivery.getByRole("alert")).toHaveText("Enter your first name.");
+  await page.getByLabel("First Name").fill("Rahim");
+  await page.getByLabel("Address").fill("House 1, Road 2, Dhanmondi");
+  await delivery.getByRole("button", { name: "Continue" }).click();
+  await expect(delivery.getByRole("alert")).toHaveText("Choose a delivery area.");
+  await page.getByRole("radio", { name: /Inside Dhaka/ }).check();
+  await expect(page.locator(".cksum .cktot")).toHaveText("৳10,860"); // 12,000 − 1,200 + 60
+  await delivery.getByRole("button", { name: "Continue" }).click();
+  await expect(page.getByText("Cash on delivery: pay when your order arrives.")).toBeVisible();
+
+  await page.getByRole("button", { name: "Place order" }).click();
+  await expect(page.getByRole("heading", { name: "Thank you for your order" })).toBeFocused();
+  await expect(page.locator(".ckemv")).toContainText(/Order #\d+ is placed\. We'll call 01712 345678 to confirm it, and you pay ৳10,860/);
+  await page.getByRole("link", { name: "Continue shopping" }).click();
+  await expect(page.locator(".hdr .cart")).toHaveAccessibleName("Cart, 0 items");
 });
 
 test("FAQ answers open and close", async ({ page }) => {

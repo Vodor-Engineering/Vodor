@@ -15,6 +15,23 @@ setup("seed the catalog", async ({ playwright }) => {
     return (await res.json()).data;
   };
   await data(await api.post("/v1/admin/auth/login", { data: { email: "owner@e2e.test", password: "e2e-password-123" } }));
+  await data(
+    await api.put("/v1/admin/settings", {
+      data: {
+        store_name: "Vodor",
+        checkout_open: true,
+        shipping_zones: [
+          { name: "Inside Dhaka", fee: 60 },
+          { name: "Outside Dhaka", fee: 120 },
+        ],
+      },
+    }),
+  );
+  await data(
+    await api.post("/v1/admin/coupons", {
+      data: { code: "WELCOME10", kind: "percent", value: 10, active: true, max_uses: null, starts_at: null, ends_at: null },
+    }),
+  );
 
   const category = async (name: string, slug: string, position: number) =>
     (await data(await api.post("/v1/admin/categories", { data: { name, slug, position } }))).category.id;

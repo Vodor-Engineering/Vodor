@@ -41,13 +41,6 @@ export const ErrorIcon = () => (
   </svg>
 );
 
-export const NoShipIcon = () => (
-  <svg viewBox="0 0 20 20" width="18" height="18" aria-hidden="true">
-    <circle cx="10" cy="10" r="8" fill="none" stroke="#aaa" strokeWidth="1.5" />
-    <path d="M4.5 15.5l11-11" stroke="#aaa" strokeWidth="1.5" />
-  </svg>
-);
-
 export const ShieldIcon = () => (
   <svg viewBox="0 0 22 26" width="22" height="26" aria-hidden="true">
     <path d="M11 1.5 2 4.5v8c0 5.5 4 9.6 9 12 5-2.4 9-6.5 9-12v-8z" fill="none" stroke="currentColor" strokeWidth="2" />
